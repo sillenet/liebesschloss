@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Liebesschloss Zaun</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #151515;
+      --muted: rgba(20, 20, 20, .62);
+      --line: rgba(20, 20, 20, .14);
+      --panel: rgba(255, 255, 255, .78);
+      --gold: #e8f8a0;
+      --red: #e87840;
+      --ok: #168b54;
+      --paper: #fbfaf4;
+      --sketch: #151515;
+      --fresh-green: #60c878;
+      --electric-blue: #4848f0;
+      --violet: #8050f0;
+      --magenta: #e830d8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f8f8f4;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+      user-select: none;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    #fenceCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      opacity: 0;
+      transition: opacity .28s ease;
+    }
+
+    #locks {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      will-change: transform;
+      opacity: 0;
+      transition: opacity .28s ease;
+    }
+
+    #app.grid-visible #fenceCanvas,
+    #app.grid-visible #locks {
+      opacity: 1;
+    }
+
+    #readyLock,
+    .placed-lock {
+      width: 158px;
+      height: 186px;
+      filter: drop-shadow(0 8px 10px rgba(20, 20, 20, .16));
+    }
+
+    .placed-lock {
+      pointer-events: auto;
+    }
+
+    #readyLock {
+      pointer-events: auto;
+    }
+
+    #readyLock {
+      position: absolute;
+      z-index: 4;
+      left: 50%;
+      top: 50%;
+      translate: -50% -50%;
+      rotate: 0deg;
+      transform: none;
+      transition: left .12s ease, top .12s ease, opacity .24s ease, transform .24s ease;
+      animation: none;
+    }
+
+    #readyLock.opening .shackle,
+    .placed-lock.opening .shackle {
+      transform: rotate(-62deg) translate(-22%, -9%) skewX(-1deg);
+      transform-origin: 19% 82%;
+    }
+
+    #readyLock.configured-pop {
+      animation: configuredPop .46s cubic-bezier(.16, 1.2, .3, 1) both;
+    }
+
+    #readyLock.sending {
+      animation: sendAway .72s cubic-bezier(.18, .9, .26, 1) both;
+      pointer-events: none;
+    }
+
+    .placed-lock {
+      position: absolute;
+      translate: -50% -74%;
+      rotate: var(--tilt, 0deg);
+      animation: settle .34s cubic-bezier(.2, .9, .2, 1.15) both;
+      transition: scale .16s ease, filter .16s ease;
+      transform-origin: 50% 74%;
+    }
+
+    .placed-lock:hover,
+    .placed-lock:focus-visible,
+    .placed-lock.peek {
+      scale: 1.12;
+      filter: drop-shadow(0 12px 14px rgba(20, 20, 20, .2));
+      animation:
+        settle .34s cubic-bezier(.2, .9, .2, 1.15) both,
+        lockWaver .7s steps(2, end) infinite alternate;
+    }
+
+    .placed-lock.drop-shut {
+      animation:
+        fallShut .68s cubic-bezier(.18, .88, .25, 1) both;
+    }
+
+    .placed-lock.drop-shut .shackle {
+      animation: shackleClose .68s cubic-bezier(.18, .88, .25, 1) both;
+    }
+
+    #readyLock:hover,
+    #readyLock:focus-visible,
+    #readyLock.peek {
+      scale: 1;
+      filter: drop-shadow(0 8px 10px rgba(20, 20, 20, .16));
+    }
+
+    .placed-lock.small {
+      width: 126px;
+      height: 148px;
+      opacity: .92;
+    }
+
+    .shackle {
+      position: absolute;
+      left: 26%;
+      top: 4%;
+      width: 48%;
+      height: 42%;
+      border: clamp(4.5px, .05em, 7px) solid var(--sketch);
+      border-bottom: 0;
+      border-radius: 60px 60px 0 0;
+      background: transparent;
+      transform: rotate(-2deg) skewX(-1deg);
+      transition: transform .34s cubic-bezier(.18, .88, .25, 1);
+    }
+
+    .body {
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      bottom: 1%;
+      height: 64%;
+      background: transparent;
+      border: 0;
+      transform: rotate(1.2deg) skewY(.8deg);
+      overflow: visible;
+    }
+
+    .body svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .shape-main {
+      fill: #fbfaf4;
+      stroke: var(--sketch);
+      stroke-width: 4.4;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      transition: fill .16s ease;
+    }
+
+    .shape-sketch {
+      fill: none;
+      stroke: rgba(21, 21, 21, .62);
+      stroke-width: 1.7;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      transform-origin: 50% 50%;
+      transform: rotate(-1.5deg) translate(1px, -1px);
+    }
+
+    .placed-lock.red { --lock-color: var(--red); }
+    .placed-lock.black { --lock-color: #222; }
+    .placed-lock.green { --lock-color: var(--fresh-green); }
+    .placed-lock.blue { --lock-color: var(--electric-blue); }
+    .placed-lock.rose { --lock-color: var(--violet); }
+    .placed-lock.magenta { --lock-color: var(--magenta); }
+    .placed-lock.gold { --lock-color: var(--gold); }
+
+    .placed-lock:hover .shape-main,
+    .placed-lock:focus-visible .shape-main,
+    .placed-lock.peek .shape-main,
+    #readyLock .shape-main {
+      fill: var(--lock-color, var(--gold));
+    }
+
+    .keyhole {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 79%;
+      width: 8%;
+      height: 22%;
+      transform: translate(-50%, -50%);
+      border-radius: 99px;
+      background: var(--sketch);
+      box-shadow: 0 -10px 0 -3px var(--sketch);
+      display: block;
+    }
+
+    .name {
+      position: absolute;
+      left: 21%;
+      right: 21%;
+      top: 54%;
+      color: #171717;
+      opacity: 0;
+      font-family: "Comic Sans MS", "Bradley Hand", cursive;
+      font-size: var(--name-size, 13px);
+      font-weight: 700;
+      line-height: 1;
+      text-align: center;
+      transform: translateY(-50%) rotate(-2deg);
+      overflow: hidden;
+      max-height: 18%;
+      display: block;
+      word-break: normal;
+      overflow-wrap: normal;
+      transition: opacity .14s ease;
+    }
+
+    .placed-lock.black .name { color: #fff; }
+
+    .placed-lock:hover .name,
+    .placed-lock:focus-visible .name,
+    .placed-lock.peek .name,
+    #readyLock .name {
+      opacity: 1;
+    }
+
+    .name span {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #readyLock.unconfigured {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #addButton {
+      position: absolute;
+      z-index: 7;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: 54px;
+      height: 54px;
+      border: 2px solid #171717;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .86);
+      color: #171717;
+      display: grid;
+      place-items: center;
+      font: inherit;
+      font-size: 30px;
+      line-height: 1;
+      transform: translateX(-50%);
+      box-shadow: 0 8px 18px rgba(20, 20, 20, .12);
+    }
+
+    #addButton.hidden {
+      display: none;
+    }
+
+    #sendHint {
+      position: absolute;
+      z-index: 5;
+      left: 50%;
+      bottom: max(26px, env(safe-area-inset-bottom));
+      width: 42px;
+      height: 42px;
+      border: 1.6px solid #171717;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .74);
+      display: grid;
+      place-items: center;
+      transform: translateX(-50%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+
+    #sendHint::before {
+      content: "";
+      width: 13px;
+      height: 13px;
+      border-left: 2px solid #171717;
+      border-top: 2px solid #171717;
+      transform: translateY(4px) rotate(45deg);
+    }
+
+    #sendHint.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    #configPanel {
+      position: absolute;
+      z-index: 8;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(251, 251, 248, .72);
+      backdrop-filter: blur(10px);
+    }
+
+    #configPanel.hidden {
+      display: none;
+    }
+
+    .config-card {
+      width: min(92vw, 430px);
+      padding: 18px;
+      border: 1px solid rgba(20, 20, 20, .16);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .88);
+    }
+
+    .config-card h1 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .config-group {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .config-group label,
+    .config-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .shape-grid,
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .choice {
+      min-height: 62px;
+      border: 1px solid rgba(20, 20, 20, .16);
+      border-radius: 8px;
+      background: #fff;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    .choice.active {
+      border-color: #171717;
+      box-shadow: inset 0 0 0 2px #171717;
+    }
+
+    .shape-swatch {
+      width: 35px;
+      height: 38px;
+      border: 0;
+      background: none;
+      overflow: visible;
+    }
+
+    .shape-swatch .shape-main {
+      fill: #fff;
+      stroke-width: 7;
+    }
+
+    .shape-swatch .shape-sketch {
+      stroke-width: 2;
+    }
+
+    .color-choice {
+      min-height: 44px;
+    }
+
+    .color-dot {
+      width: 28px;
+      height: 28px;
+      border: 2px solid #171717;
+      border-radius: 50%;
+    }
+
+    input {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid rgba(20, 20, 20, .18);
+      border-radius: 8px;
+      padding: 0 11px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+    }
+
+    .start-button {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #171717;
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 760;
+    }
+
+    @keyframes settle {
+      from {
+        opacity: .3;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes lockWaver {
+      0% {
+        rotate: calc(var(--tilt, 0deg) - .9deg);
+        translate: -50.2% -74.1%;
+      }
+      50% {
+        rotate: calc(var(--tilt, 0deg) + .4deg);
+        translate: -49.9% -73.9%;
+      }
+      100% {
+        rotate: calc(var(--tilt, 0deg) + .8deg);
+        translate: -50.1% -74%;
+      }
+    }
+
+    @keyframes configuredPop {
+      0% { scale: .82; rotate: -4deg; }
+      58% { scale: 1.08; rotate: 2deg; }
+      100% { scale: 1; rotate: 0deg; }
+    }
+
+    @keyframes sendAway {
+      0% {
+        opacity: 1;
+        translate: -50% -50%;
+        scale: 1;
+        rotate: 0deg;
+      }
+      56% {
+        opacity: .88;
+        translate: -50% -125%;
+        scale: .76;
+        rotate: -5deg;
+      }
+      100% {
+        opacity: 0;
+        translate: -50% -170%;
+        scale: .42;
+        rotate: 7deg;
+      }
+    }
+
+    @keyframes fallShut {
+      0% {
+        translate: -50% -84%;
+        rotate: calc(var(--tilt, 0deg) - 7deg);
+        scale: .94;
+      }
+      54% {
+        translate: -50% -72%;
+        rotate: calc(var(--tilt, 0deg) + 2.6deg);
+        scale: 1.025;
+      }
+      78% {
+        translate: -50% -75%;
+        rotate: calc(var(--tilt, 0deg) - 1deg);
+        scale: .995;
+      }
+      100% {
+        translate: -50% -74%;
+        rotate: var(--tilt, 0deg);
+        scale: 1;
+      }
+    }
+
+    @keyframes shackleClose {
+      0% {
+        transform: rotate(-62deg) translate(-22%, -9%) skewX(-1deg);
+        transform-origin: 19% 82%;
+      }
+      58% {
+        transform: rotate(4deg) translate(1%, 0) skewX(-1deg);
+        transform-origin: 19% 82%;
+      }
+      100% {
+        transform: rotate(-2deg) translate(0, 0) skewX(-1deg);
+        transform-origin: 19% 82%;
+      }
+    }
+
+    @media (max-width: 460px) {}
+  </style>
+</head>
+<body>
+  <main id="app" aria-label="Minimalistische Liebesschloss-Zaunansicht">
+    <canvas id="fenceCanvas"></canvas>
+    <div id="locks"></div>
+
+    <div id="readyLock" class="placed-lock shape-classic gold unconfigured" aria-hidden="true">
+      <div class="shackle"></div>
+      <div class="body"></div>
+      <i class="keyhole"></i>
+      <div class="name"><span>Du & Ich</span></div>
+    </div>
+
+    <button id="addButton" class="hidden" type="button" aria-label="Neues Schloss gestalten">+</button>
+
+    <section id="configPanel" aria-label="Schloss gestalten">
+      <div class="config-card">
+        <h1>Schloss gestalten</h1>
+
+        <div class="config-group">
+          <div class="config-label">Form</div>
+          <div class="shape-grid" id="shapeChoices">
+            <button class="choice active" type="button" data-shape="classic" aria-label="Klassische Schlossform"></button>
+            <button class="choice" type="button" data-shape="heart" aria-label="Herzform"></button>
+            <button class="choice" type="button" data-shape="round" aria-label="Runde Form"></button>
+            <button class="choice" type="button" data-shape="tag" aria-label="Anhängerform"></button>
+            <button class="choice" type="button" data-shape="oval" aria-label="Ovale Form"></button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <div class="config-label">Farbe</div>
+          <div class="color-grid" id="colorChoices">
+            <button class="choice color-choice active" type="button" data-color="gold" aria-label="Lime"><i class="color-dot" style="background:#e8f8a0"></i></button>
+            <button class="choice color-choice" type="button" data-color="red" aria-label="Orange"><i class="color-dot" style="background:#e87840"></i></button>
+            <button class="choice color-choice" type="button" data-color="green" aria-label="Grün"><i class="color-dot" style="background:#60c878"></i></button>
+            <button class="choice color-choice" type="button" data-color="blue" aria-label="Blau"><i class="color-dot" style="background:#4848f0"></i></button>
+            <button class="choice color-choice" type="button" data-color="rose" aria-label="Violett"><i class="color-dot" style="background:#8050f0"></i></button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <label for="nameOne">Name 1</label>
+          <input id="nameOne" maxlength="12" value="Du" autocomplete="off">
+        </div>
+
+        <div class="config-group">
+          <label for="nameTwo">Name 2</label>
+          <input id="nameTwo" maxlength="12" value="Ich" autocomplete="off">
+        </div>
+
+        <button id="startButton" class="start-button" type="button">Fertig</button>
+      </div>
+    </section>
+
+    <div id="sendHint" aria-hidden="true"></div>
+  </main>
+
+  <script>
+    const fenceCanvas = document.querySelector("#fenceCanvas");
+    const fenceCtx = fenceCanvas.getContext("2d");
+    const app = document.querySelector("#app");
+    const locksLayer = document.querySelector("#locks");
+    const readyLock = document.querySelector("#readyLock");
+    const configPanel = document.querySelector("#configPanel");
+    const addButton = document.querySelector("#addButton");
+    const sendHint = document.querySelector("#sendHint");
+    const startButton = document.querySelector("#startButton");
+    const nameOne = document.querySelector("#nameOne");
+    const nameTwo = document.querySelector("#nameTwo");
+
+    const placeId = new URLSearchParams(window.location.search).get("place") || "demo-qr";
+    const storageKey = `liebeschloss-place:${placeId}`;
+    const apiUrl = `${window.location.origin}/api/locks?place=${encodeURIComponent(placeId)}`;
+    const seedLocks = [
+      { x: -360, y: -120, names: ["Mia", "Ben"], color: "red", shape: "heart", tilt: -5 },
+      { x: -80, y: 50, names: ["Ava", "Leo"], color: "green", shape: "round", tilt: 4 },
+      { x: 260, y: -8, names: ["Noah", "Eli"], color: "blue", shape: "tag", tilt: -2 },
+      { x: 430, y: 170, names: ["Sofie", "Max"], color: "gold", shape: "oval", tilt: 6 },
+      { x: -520, y: 210, names: ["Lina", "Jo"], color: "rose", shape: "classic", tilt: -7 },
+      { x: 90, y: -250, names: ["Ewig", "Wir"], color: "red", shape: "tag", tilt: 3 }
+    ];
+    let placeLocks = seedLocks;
+    const state = {
+      configured: false,
+      sent: false,
+      shape: "classic",
+      color: "gold",
+      names: ["Du", "Ich"]
+    };
+
+    let viewX = 0;
+    let viewY = 0;
+    let targetX = 0;
+    let targetY = 0;
+    let pointerDown = false;
+    let startX = 0;
+    let startY = 0;
+    let startViewX = 0;
+    let startViewY = 0;
+    let sending = false;
+
+    resize();
+    hydratePlaceLocks();
+    updateReadyLock();
+    renderShapeChoices();
+    window.addEventListener("resize", resize);
+    requestAnimationFrame(tick);
+
+    function tick() {
+      viewX += (targetX - viewX) * .16;
+      viewY += (targetY - viewY) * .16;
+      drawFence();
+      locksLayer.style.transform = `translate(${-viewX}px, ${-viewY}px)`;
+      requestAnimationFrame(tick);
+    }
+
+    function resize() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      fenceCanvas.width = Math.floor(window.innerWidth * ratio);
+      fenceCanvas.height = Math.floor(window.innerHeight * ratio);
+      fenceCanvas.style.width = `${window.innerWidth}px`;
+      fenceCanvas.style.height = `${window.innerHeight}px`;
+      fenceCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      drawFence();
+    }
+
+    function drawFence() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const spacingX = 128;
+      const spacingY = 112;
+      const originX = -viewX;
+      const originY = -viewY;
+
+      fenceCtx.clearRect(0, 0, width, height);
+      fenceCtx.fillStyle = "#fbfaf4";
+      fenceCtx.fillRect(0, 0, width, height);
+
+      fenceCtx.lineCap = "round";
+      fenceCtx.lineJoin = "round";
+
+      const startCol = Math.floor((viewX - width * .5) / spacingX) - 2;
+      const endCol = Math.ceil((viewX + width * 1.5) / spacingX) + 2;
+      const startRow = Math.floor((viewY - height * .5) / spacingY) - 2;
+      const endRow = Math.ceil((viewY + height * 1.5) / spacingY) + 2;
+
+      for (let pass = 0; pass < 2; pass++) {
+        fenceCtx.strokeStyle = pass === 0 ? "rgba(21, 21, 21, .14)" : "#151515";
+        fenceCtx.lineWidth = pass === 0 ? 4.2 : 1.9;
+
+        for (let col = startCol; col <= endCol; col++) {
+          for (let row = startRow; row <= endRow; row++) {
+            const cx = col * spacingX + (row % 2 ? spacingX / 2 : 0) + originX;
+            const cy = row * spacingY * .5 + originY;
+            drawFenceSegment(cx, cy, cx + spacingX / 2, cy + spacingY / 2, pass + col * .31 + row * .17);
+            drawFenceSegment(cx + spacingX / 2, cy + spacingY / 2, cx + spacingX, cy, pass + 4 + col * .23);
+            drawFenceSegment(cx, cy, cx + spacingX / 2, cy - spacingY / 2, pass + 8 + row * .29);
+            drawFenceSegment(cx + spacingX / 2, cy - spacingY / 2, cx + spacingX, cy, pass + 12 + col * .13 + row * .11);
+          }
+        }
+      }
+
+      fenceCtx.fillStyle = "#151515";
+      for (let col = startCol; col <= endCol; col++) {
+        for (let row = startRow; row <= endRow; row++) {
+          const x = col * spacingX + (row % 2 ? spacingX / 2 : 0) + originX;
+          const y = row * spacingY * .5 + originY;
+          drawNode(x, y);
+        }
+      }
+    }
+
+    function drawFenceSegment(x1, y1, x2, y2, seedOffset) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const length = Math.hypot(dx, dy);
+      const steps = 6;
+      const normalX = -dy / length;
+      const normalY = dx / length;
+      fenceCtx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const wobble = Math.sin((t * 19 + seedOffset) * 1.7) * 1.4 +
+          Math.sin((t * 37 + seedOffset) * .9) * .7;
+        const x = x1 + dx * t + normalX * wobble;
+        const y = y1 + dy * t + normalY * wobble;
+        if (i === 0) fenceCtx.moveTo(x, y);
+        else fenceCtx.lineTo(x, y);
+      }
+      fenceCtx.stroke();
+    }
+
+    function drawNode(x, y) {
+      fenceCtx.beginPath();
+      fenceCtx.ellipse(x, y, 4.2, 5.6, .7, 0, Math.PI * 2);
+      fenceCtx.fill();
+    }
+
+    async function hydratePlaceLocks() {
+      placeLocks = await loadPlaceLocks();
+      renderPlaceLocks();
+    }
+
+    async function loadPlaceLocks() {
+      if (canUseSharedApi()) {
+        try {
+          const response = await fetch(apiUrl, { cache: "no-store" });
+          if (response.ok) {
+            const data = await response.json();
+            if (Array.isArray(data.locks)) return withDemoLocks(data.locks);
+          }
+        } catch (error) {}
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch (error) {}
+      return seedLocks;
+    }
+
+    async function saveSentLock(lock) {
+      if (canUseSharedApi()) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ lock })
+          });
+          if (response.ok) {
+            const data = await response.json();
+            if (Array.isArray(data.locks)) {
+              placeLocks = withDemoLocks(data.locks);
+              localStorage.setItem(storageKey, JSON.stringify(placeLocks));
+              return;
+            }
+          }
+        } catch (error) {}
+      }
+
+      placeLocks = [...placeLocks, lock];
+      localStorage.setItem(storageKey, JSON.stringify(placeLocks));
+    }
+
+    function canUseSharedApi() {
+      return window.location.protocol === "http:" || window.location.protocol === "https:";
+    }
+
+    function withDemoLocks(remoteLocks) {
+      return [...seedLocks, ...remoteLocks];
+    }
+
+    function renderPlaceLocks() {
+      locksLayer.innerHTML = "";
+      placeLocks.forEach((item) => {
+        const lock = createLockElement(item.names, item.color, item.shape, true);
+        lock.style.left = `${item.x}px`;
+        lock.style.top = `${item.y + 62}px`;
+        lock.style.setProperty("--tilt", `${item.tilt ?? naturalTilt(item.x, item.y)}deg`);
+        locksLayer.appendChild(lock);
+      });
+    }
+
+    function createLockElement(names, color, shape, small = false) {
+      const lock = document.createElement("div");
+      lock.className = `placed-lock ${color} shape-${shape} ${small ? "small" : ""}`;
+      lock.innerHTML = `<div class="shackle"></div><div class="body">${shapeSvg(shape)}</div><i class="keyhole"></i><div class="name"><span>${escapeHtml(formatNames(names))}</span></div>`;
+      fitLockToNames(lock, names, small);
+      return lock;
+    }
+
+    function sendLockToGrid() {
+      if (!state.configured) return;
+      if (sending) return;
+      sending = true;
+      state.configured = false;
+      sendHint.classList.remove("visible");
+      readyLock.classList.add("sending");
+
+      const target = nextAutomaticNode();
+      const sentLock = {
+        x: target.x,
+        y: target.y,
+        names: [...state.names],
+        color: state.color,
+        shape: state.shape,
+        tilt: naturalTilt(target.x, target.y)
+      };
+      saveSentLock(sentLock).then(() => {
+        renderPlaceLocks();
+        const lock = locksLayer.lastElementChild;
+        lock?.classList.add("opening", "drop-shut", "peek");
+        window.setTimeout(() => {
+          lock?.classList.remove("opening");
+          lock?.classList.remove("drop-shut");
+          lock?.classList.remove("peek");
+        }, 760);
+      });
+
+      window.setTimeout(() => {
+        centerViewOn(target.x, target.y);
+        app.classList.add("grid-visible");
+        readyLock.classList.remove("sending");
+        updateReadyLock();
+        addButton.classList.remove("hidden");
+        sending = false;
+        state.sent = true;
+      }, 560);
+    }
+
+    function nextAutomaticNode() {
+      const count = placeLocks.length;
+      const ring = Math.floor(count / 7);
+      const angle = count * 2.39996323;
+      const radiusX = 110 + ring * 72;
+      const radiusY = 80 + ring * 48;
+      const worldX = viewX + window.innerWidth / 2 + Math.cos(angle) * radiusX;
+      const worldY = viewY + window.innerHeight * .52 + Math.sin(angle) * radiusY;
+      return snapToFenceNode(worldX, worldY);
+    }
+
+    function centerViewOn(worldX, worldY) {
+      targetX = clamp(worldX - window.innerWidth / 2, -1600, 1600);
+      targetY = clamp(worldY - window.innerHeight * .52, -1000, 1000);
+    }
+
+    function renderShapeChoices() {
+      document.querySelectorAll("#shapeChoices .choice").forEach((button) => {
+        button.innerHTML = shapeSvg(button.dataset.shape, "shape-swatch");
+      });
+    }
+
+    function snapToFenceNode(worldX, worldY) {
+      const spacingX = 128;
+      const spacingY = 112;
+      const candidates = [];
+      const rowUnit = spacingY * .5;
+      const baseRow = Math.round(worldY / rowUnit);
+
+      for (let rowOffset = -2; rowOffset <= 2; rowOffset++) {
+        const row = baseRow + rowOffset;
+        const y = row * rowUnit;
+        const xOffset = row % 2 ? spacingX / 2 : 0;
+        const baseCol = Math.round((worldX - xOffset) / spacingX);
+        for (let colOffset = -2; colOffset <= 2; colOffset++) {
+          candidates.push({
+            x: (baseCol + colOffset) * spacingX + xOffset,
+            y
+          });
+        }
+      }
+
+      return candidates.reduce((best, point) => {
+        const score = Math.hypot(point.x - worldX, point.y - worldY);
+        return !best || score < best.score ? { ...point, score } : best;
+      }, null);
+    }
+
+    function handlePointerDown(event) {
+      const targetElement = event.target instanceof Element ? event.target : null;
+      if (targetElement?.closest("#addButton") || targetElement?.closest("#configPanel")) return;
+      const touchedLock = targetElement?.closest("#locks .placed-lock");
+      if (touchedLock) {
+        touchedLock.classList.add("peek");
+        window.setTimeout(() => touchedLock.classList.remove("peek"), 280);
+        return;
+      }
+      pointerDown = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      startViewX = targetX;
+      startViewY = targetY;
+    }
+
+    function handlePointerMove(event) {
+      if (!pointerDown) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+
+      if (state.configured) {
+        if (dy < -28 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          readyLock.style.transform = `translateY(${Math.max(dy * .26, -42)}px) scale(${clamp(1 + Math.abs(dy) / 900, 1, 1.08)})`;
+        }
+        return;
+      }
+
+      targetX = clamp(startViewX - dx * 2.2, -1200, 1200);
+      targetY = clamp(startViewY - dy * 2.2, -760, 760);
+    }
+
+    function handlePointerUp(event) {
+      if (!pointerDown) return;
+      const dy = event.clientY - startY;
+      const dx = event.clientX - startX;
+      pointerDown = false;
+      readyLock.style.transform = "";
+      if (state.configured && dy < -72 && Math.abs(dy) > Math.abs(dx) * 1.1) {
+        sendLockToGrid();
+      }
+    }
+
+    function updateReadyLock() {
+      state.names = [
+        nameOne.value.trim() || "Du",
+        nameTwo.value.trim() || "Ich"
+      ];
+      readyLock.className = `placed-lock shape-${state.shape} ${state.color}${state.configured ? "" : " unconfigured"}`;
+      readyLock.querySelector(".body").innerHTML = shapeSvg(state.shape);
+      readyLock.querySelector(".name").innerHTML = `<span>${escapeHtml(formatNames(state.names))}</span>`;
+      fitLockToNames(readyLock, state.names, false);
+      sendHint.classList.toggle("visible", state.configured);
+    }
+
+    function fitLockToNames(lock, names, small = false) {
+      const labelLength = [...formatNames(names)].length;
+      const baseWidth = small ? 126 : 158;
+      const baseHeight = small ? 148 : 186;
+      const extra = Math.max(0, labelLength - 7);
+      const width = Math.min(baseWidth + extra * (small ? 15 : 18), small ? 320 : 390);
+      const height = Math.round(width * baseHeight / baseWidth);
+      const fontSize = Math.max(small ? 10 : 12, Math.min(small ? 13 : 16, width / (labelLength * 1.05 || 1)));
+      lock.style.width = `${width}px`;
+      lock.style.height = `${height}px`;
+      lock.style.setProperty("--name-size", `${fontSize}px`);
+    }
+
+    function formatNames(names) {
+      return `${String(names[0] || "Du").trim()} & ${String(names[1] || "Ich").trim()}`;
+    }
+
+    function openConfigurator() {
+      state.configured = false;
+      updateReadyLock();
+      addButton.classList.add("hidden");
+      configPanel.classList.remove("hidden");
+    }
+
+    function selectChoice(group, button, key) {
+      group.querySelectorAll(".choice").forEach((choice) => choice.classList.remove("active"));
+      button.classList.add("active");
+      state[key] = button.dataset[key];
+      updateReadyLock();
+    }
+
+    document.querySelectorAll("#shapeChoices .choice").forEach((button) => {
+      button.addEventListener("click", () => selectChoice(document.querySelector("#shapeChoices"), button, "shape"));
+    });
+
+    document.querySelectorAll("#colorChoices .choice").forEach((button) => {
+      button.addEventListener("click", () => selectChoice(document.querySelector("#colorChoices"), button, "color"));
+    });
+
+    nameOne.addEventListener("input", updateReadyLock);
+    nameTwo.addEventListener("input", updateReadyLock);
+    startButton.addEventListener("click", () => {
+      state.configured = true;
+      updateReadyLock();
+      configPanel.classList.add("hidden");
+      addButton.classList.add("hidden");
+      readyLock.classList.remove("configured-pop");
+      void readyLock.offsetWidth;
+      readyLock.classList.add("configured-pop");
+      window.setTimeout(() => readyLock.classList.remove("configured-pop"), 520);
+    });
+
+    function naturalTilt(x, y) {
+      return Math.round(Math.sin(x * .017 + y * .011) * 8);
+    }
+
+    function shapeSvg(shape, extraClass = "") {
+      const paths = {
+        classic: "M14 12 C30 8 73 9 87 14 C94 31 94 74 86 92 C67 98 31 97 13 91 C7 69 8 31 14 12 Z",
+        heart: "M50 96 C35 82 12 66 9 43 C6 22 23 9 42 22 C47 25 49 30 50 32 C52 29 56 24 62 21 C82 10 98 25 95 45 C92 66 66 83 50 96 Z",
+        round: "M50 8 C77 7 96 29 93 55 C91 80 73 96 49 95 C22 94 7 75 9 49 C11 23 27 9 50 8 Z",
+        tag: "M10 13 C28 10 66 8 78 12 L95 32 C91 52 90 75 82 91 C60 96 30 95 12 88 C8 64 7 35 10 13 Z",
+        oval: "M50 8 C77 10 94 26 94 52 C94 77 73 96 48 94 C23 92 8 76 9 49 C10 24 26 7 50 8 Z"
+      };
+      const d = paths[shape] || paths.classic;
+      return `<svg class="${extraClass}" viewBox="0 0 100 100" aria-hidden="true"><path class="shape-main" d="${d}"></path><path class="shape-sketch" d="${d}"></path></svg>`;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("pointerup", handlePointerUp, { passive: true });
+    window.addEventListener("pointercancel", () => { pointerDown = false; }, { passive: true });
+    addButton.addEventListener("click", openConfigurator);
+  </script>
+</body>
+</html>
